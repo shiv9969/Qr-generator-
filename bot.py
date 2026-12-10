@@ -66,16 +66,21 @@ async def generate(m:Message):
     await m.answer(f"Choose the UPI profile for ₹{amount:.2f}:",reply_markup=kb)
 
 async def send_qr(target,amount,upi):
-    msg=await target.answer("<b>Creating your QR…</b>\n< i>Preparing the artwork and QR code</i>",parse_mode="HTML") if isinstance(target,Message) else None
+    chat = target if isinstance(target, Message) else target.message
+    user_id = target.from_user.id
+    msg = await chat.answer("<b>Creating your QR…</b>\\nPreparing the artwork and QR code.", parse_mode="HTML")
     try:
-        photo=await create_qr(upi,amount)
-        db.save_history(target.from_user.id,amount,upi)
-        await target.answer_photo(BufferedInputFile(photo.getvalue(),filename="payment_qr.png"),caption=f"<b>✦ Payment QR Ready</b>\n\nAmount: <b>₹{amount:.2f}</b>\nUPI: <code>{upi}</code>\n\nScan with any UPI app. Payment status is not checked.",parse_mode="HTML")
-        if msg: await msg.delete()
+        photo = await create_qr(upi, amount)
+        db.save_history(user_id, amount, upi)
+        await chat.answer_photo(
+            BufferedInputFile(photo.getvalue(), filename="payment_qr.png"),
+            caption=f"<b>✦ Payment QR Ready</b>\\n\\nAmount: <b>₹{amount:.2f}</b>\\nUPI: <code>{upi}</code>\\n\\nScan with any UPI app. Payment status is not checked.",
+            parse_mode="HTML",
+        )
+        await msg.delete()
     except Exception:
-        log.exception("QR generation failed");
-        if msg: await msg.edit_text("QR generation failed temporarily. Please try again.")
-        elif isinstance(target,CallbackQuery): await target.message.answer("QR generation failed temporarily. Please try again.")
+        log.exception("QR generation failed")
+        await msg.edit_text("QR generation failed temporarily. Please try again.")
 
 @dp.callback_query(F.data=="menu")
 async def menu(c:CallbackQuery): await c.message.edit_text("<b>QR Studio</b>\nChoose an action:",parse_mode="HTML",reply_markup=home_kb()); await c.answer()
